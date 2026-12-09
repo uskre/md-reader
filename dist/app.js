@@ -403,7 +403,7 @@ function copyNotes() {
   toast("已复制，可以直接粘贴给 AI");
 }
 
-// ---------- 版式（参照 Kindle） ----------
+// ---------- 版式 ----------
 const MEASURE = { narrow: "860px", mid: "720px", wide: "580px" };   // 页边距越宽，正文栏越窄
 const prefs = {
   theme: matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "warm",

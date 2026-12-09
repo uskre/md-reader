@@ -1,36 +1,35 @@
 ---
-title: 排版样例
-date: 2026-12-09
+title: MD Reader 示例
 ---
 
-# 半马尔可夫模型的结果摘要
+# MD Reader 示例文档
 
-这是一段**中文正文**，夹杂 English words 和数字 1,234.56。行距、字号和版心宽度参照 Claude 的阅读视图，长段落读起来不累。链接写成 [Claude](https://claude.ai) 这样，下划线很淡。
+这是一段**中文正文**，夹杂 English words 和数字 1,234.56。用鼠标选中任意一句话，可以加高亮或写批注，批注会直接保存在这个文件里。
 
-## 主要结果
+## 表格
 
-| 指标 | 估计值 | 95% CI |
+| 项目 | 数量 | 说明 |
 |---|---:|---|
-| HR（首发 → CMM） | 1.32 | 1.18–1.47 |
-| 中位逗留时间（年） | 4.6 | 4.1–5.2 |
-| 样本量 | 12,483 | — |
+| 苹果 | 12 | 红富士 |
+| 香蕉 | 8 | 进口 |
+| 合计 | 20 | — |
 
-### 公式
+## 公式
 
-行内公式 $\lambda(t)=\lambda_0(t)\exp(\beta^\top x)$，以及独立公式
+行内公式 $E = mc^2$，以及独立公式
 
 $$
-S(t \mid x) = \exp\left(-\int_0^t \lambda(u \mid x)\,du\right)
+\int_0^\infty e^{-x^2}\,dx = \frac{\sqrt{\pi}}{2}
 $$
 
-### 代码
+## 代码
 
-```r
-fit <- coxph(Surv(time, status) ~ pm25 + age + sex, data = d)
-summary(fit)$conf.int
+```python
+def greet(name):
+    return f"Hello, {name}!"
 ```
 
-行内代码 `LC_ALL=en_US.UTF-8 Rscript`。
+行内代码 `print("hi")`。
 
 > 引用块用左侧细线，文字颜色稍浅。
 
@@ -42,7 +41,5 @@ summary(fit)$conf.int
 
 1. 有序列表
 2. 第二条[^1]
-
----
 
 [^1]: 这是一条脚注。
