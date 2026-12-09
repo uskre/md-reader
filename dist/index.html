@@ -13,13 +13,54 @@
   <span id="filename"></span>
   <span class="spacer"></span>
   <button id="btn-open" title="打开文件 (Ctrl+O)">打开</button>
-  <button id="btn-font" title="切换衬线/无衬线字体">Aa</button>
-  <button id="btn-theme" title="切换浅色/深色">◐</button>
+  <button id="btn-notes" title="批注列表">批注</button>
+  <button id="btn-layout" title="版式 (Ctrl+= 放大，Ctrl+- 缩小)">Aa</button>
 </div>
+
+<div id="layout" class="popup" hidden>
+  <div class="row"><span>字体</span>
+    <div class="seg" data-pref="font">
+      <button data-value="sans">黑体</button><button data-value="serif">宋体</button><button data-value="kai">楷体</button>
+    </div></div>
+  <div class="row"><span>字号</span>
+    <div class="seg size">
+      <button data-size="-1">A−</button><span id="size-val">16</span><button data-size="1">A+</button>
+    </div></div>
+  <div class="row"><span>行距</span>
+    <div class="seg" data-pref="lh">
+      <button data-value="1.5">紧凑</button><button data-value="1.75">标准</button><button data-value="2.05">宽松</button>
+    </div></div>
+  <div class="row"><span>页边距</span>
+    <div class="seg" data-pref="margin">
+      <button data-value="narrow">窄</button><button data-value="mid">中</button><button data-value="wide">宽</button>
+    </div></div>
+  <div class="row"><span>对齐</span>
+    <div class="seg" data-pref="align">
+      <button data-value="left">左对齐</button><button data-value="justify">两端对齐</button>
+    </div></div>
+  <div class="row"><span>段首缩进</span>
+    <div class="seg" data-pref="indent">
+      <button data-value="false">无</button><button data-value="true">两字</button>
+    </div></div>
+  <div class="row"><span>背景</span>
+    <div class="swatches" data-pref="theme">
+      <button data-value="white" title="白"></button><button data-value="warm" title="暖白"></button>
+      <button data-value="sepia" title="米黄"></button><button data-value="green" title="护眼绿"></button>
+      <button data-value="dark" title="深色"></button><button data-value="black" title="纯黑"></button>
+    </div></div>
+</div>
+
 <nav id="outline" hidden></nav>
+<aside id="notes" hidden>
+  <div class="notes-head"><span id="notes-count">批注</span><button id="btn-copy-notes">复制全部意见</button></div>
+  <div id="notes-list"></div>
+</aside>
 <main id="scroller">
   <article id="doc" class="markdown"></article>
 </main>
+<div id="pop" hidden></div>
+<div id="toast" hidden></div>
+
 <script src="vendor/markdown-it.min.js"></script>
 <script src="vendor/markdown-it-footnote.min.js"></script>
 <script src="vendor/markdown-it-task-lists.min.js"></script>
