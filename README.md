@@ -8,7 +8,7 @@
 <p align="center">在 Windows 上双击 md 阅读，选中文字写修改意见，把文件交给 AI 就能按意见修改。</p>
 
 <p align="center">
-  <a href="../../releases/latest">下载安装包</a> · 4 MB · Windows 10 / 11 · MIT
+  <a href="../../releases/latest">下载安装包</a> · 安装包 1.8 MB · Windows 10 / 11 · MIT
 </p>
 
 MD Reader 把批注直接写进 md 文件，并在文件开头注明批注的写法。你把文件发给 Claude、ChatGPT 或其他 AI，它能读出你标记了哪段原文、对这段原文提了什么意见，不需要另外解释。阅读时可以调整字体、字号、行距和背景色，文件被 AI 改写后会自动刷新。
@@ -19,7 +19,7 @@ Read Markdown on Windows with a double-click, annotate it, and hand the file to 
 
 ## 功能
 
-- **双击打开**：安装包会把程序登记为 .md、.markdown 文件的打开方式。安装包约 4 MB，用 Windows 自带的 WebView2 显示内容。安装后 .md 文件会显示专用的文档图标。
+- **双击打开**：安装包会把程序登记为 .md、.markdown 文件的打开方式。安装包约 1.8 MB，装好后约 4 MB，用 Windows 自带的 WebView2 显示内容。安装后 .md 文件会显示专用的文档图标。
 - **可调版式**：可以选字体（黑体、宋体、楷体）、字号、行距、页边距、对齐方式、段首缩进，还有六种背景色（白、暖白、米黄、护眼绿、深色、纯黑）。设置会自动记住。
 - **高亮和批注**：选中文字后可以高亮，也可以写修改意见。点高亮文字可以修改意见或删除标记。右侧的批注列表汇总了所有批注，并能一键复制成清单发给 AI。
 - **完整的 Markdown 显示**：支持表格、LaTeX 公式（KaTeX）、代码高亮、任务清单、脚注、YAML 文件头，相对路径的图片也能显示。
@@ -40,7 +40,7 @@ Read Markdown on Windows with a double-click, annotate it, and hand the file to 
 
 ## 安装
 
-1. 到 [Releases](../../releases) 页面下载最新的 `MD Reader_x.x.x_x64-setup.exe`。
+1. 到 [Releases](../../releases) 页面下载最新的 `MD.Reader_x.x.x_x64-setup.exe`。
 2. 双击安装。程序装在当前用户下，不需要管理员权限。
 3. 在任意 .md 文件上点右键 →「打开方式」→「选择其他应用」，选择 MD Reader 并勾选「始终使用此应用」。
 
