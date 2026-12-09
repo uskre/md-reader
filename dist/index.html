@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MD Reader</title>
+<link rel="stylesheet" href="vendor/katex/katex.min.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="toolbar">
+  <button id="btn-outline" title="目录 (Ctrl+\)">☰</button>
+  <span id="filename"></span>
+  <span class="spacer"></span>
+  <button id="btn-open" title="打开文件 (Ctrl+O)">打开</button>
+  <button id="btn-font" title="切换衬线/无衬线字体">Aa</button>
+  <button id="btn-theme" title="切换浅色/深色">◐</button>
+</div>
+<nav id="outline" hidden></nav>
+<main id="scroller">
+  <article id="doc" class="markdown"></article>
+</main>
+<script src="vendor/markdown-it.min.js"></script>
+<script src="vendor/markdown-it-footnote.min.js"></script>
+<script src="vendor/markdown-it-task-lists.min.js"></script>
+<script src="vendor/katex/katex.min.js"></script>
+<script src="vendor/texmath.js"></script>
+<script src="vendor/highlight.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
