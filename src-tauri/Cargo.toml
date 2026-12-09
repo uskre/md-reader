@@ -4,7 +4,7 @@ version = "1.0.0"
 edition = "2021"
 description = "Markdown reader with in-file annotations that AI assistants can read"
 license = "MIT"
-repository = "https://github.com/uskre/md"
+repository = "https://github.com/uskre/md-reader"
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
