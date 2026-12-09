@@ -45,6 +45,13 @@ fn open_doc(path: String) -> Result<Doc, String> {
     Ok(Doc { content: decode(&bytes), modified: modified_ms(p), path })
 }
 
+/// 写回批注。返回新的修改时间，前端据此不把自己的保存当成外部修改。
+#[tauri::command]
+fn save_doc(path: String, content: String) -> Result<u64, String> {
+    std::fs::write(&path, content).map_err(|e| format!("无法保存 {path}：{e}"))?;
+    Ok(modified_ms(Path::new(&path)))
+}
+
 /// 前端每秒问一次修改时间，文件被改过就重新渲染。
 #[tauri::command]
 fn doc_modified(path: String) -> u64 {
@@ -55,7 +62,7 @@ fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![launch_path, open_doc, doc_modified])
+        .invoke_handler(tauri::generate_handler![launch_path, open_doc, save_doc, doc_modified])
         .run(tauri::generate_context!())
         .expect("failed to start MD Reader");
 }
