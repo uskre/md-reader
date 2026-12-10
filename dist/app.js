@@ -8,19 +8,35 @@ const pop = $("pop");
 // src 是文件原文；bodyLine 是 YAML 头占的行数，用来把渲染行号换算回原文行号
 const state = { path: null, modified: 0, src: "", bodyLine: 0 };
 
-// ---------- 批注格式（CriticMarkup） ----------
-// {==原文==} 是标记，紧跟的 {>>意见<<} 是修改意见。文件开头的注释告诉 AI 这套写法的含义。
+// ---------- 批注和修订格式（CriticMarkup） ----------
+// 读者写批注：{==原文==} 是标记，紧跟的 {>>意见<<} 是修改意见。
+// AI 写修订：{++新增++}、{--删除--}、{~~原文~>改为~~}，可紧跟 {>>理由<<}。读者在阅读器里逐条接受或拒绝。
+// 文件开头的注释告诉 AI 这套写法的含义。
 const HEADER =
   "<!-- MD Reader 批注说明：本文件含读者批注，采用 CriticMarkup 写法。" +
   "{==原文==} 是读者标记的原文，紧跟其后的 {>>意见<<} 是读者针对这段原文的修改意见，" +
-  "只有 {==原文==} 而没有意见的是重点标记。处理本文件时，请把每条意见当作对前面标记原文的修改要求。 -->";
+  "只有 {==原文==} 而没有意见的是重点标记。处理本文件时，请把每条意见当作对前面标记原文的修改要求。" +
+  "修改时请用修订标记写出改动，不要直接改写原文：新增写成 {++新增文字++}，删除写成 {--删除文字--}，" +
+  "替换写成 {~~原文字~>新文字~~}，需要说明理由时在修订后紧跟 {>>理由<<}。" +
+  "修订标记不要跨段落，跨段的改动每段分别标记。处理完一条批注后，删掉它的 {==、==} 和 {>>意见<<}，保留原文和修订。" +
+  "读者会在阅读器里逐条接受或拒绝修订。 -->";
 const HEADER_RE = /<!-- MD Reader 批注说明[\s\S]*?-->(\r?\n){0,2}/;
 const ANNO_RE = /\{==([\s\S]*?)==\}(?:\{>>([\s\S]*?)<<\})?/g;
+const REV_RE = /(?:\{\+\+([\s\S]*?)\+\+\}|\{--([\s\S]*?)--\}|\{~~([\s\S]*?)~>([\s\S]*?)~~\})(?:\{>>([\s\S]*?)<<\})?/g;
 
-// 说明注释里有示例写法，查找批注前先把它换成等长空白，保证位置不变
+// 说明注释里有示例写法，查找前先把它换成等长空白，保证位置不变
+const masked = (src) => src.replace(HEADER_RE, (h) => " ".repeat(h.length));
 const listAnnos = (src) =>
-  [...src.replace(HEADER_RE, (h) => " ".repeat(h.length)).matchAll(ANNO_RE)]
+  [...masked(src).matchAll(ANNO_RE)]
     .map((m) => ({ index: m.index, length: m[0].length, text: m[1], note: m[2] ?? "" }));
+// 每条修订记下接受后和拒绝后的文字
+const listRevs = (src) =>
+  [...masked(src).matchAll(REV_RE)].map((m) => {
+    const [kind, oldText, newText] =
+      m[1] !== undefined ? ["ins", "", m[1]] :
+      m[2] !== undefined ? ["del", m[2], ""] : ["sub", m[3], m[4]];
+    return { index: m.index, length: m[0].length, kind, oldText, newText, note: m[5] ?? "" };
+  });
 const cleanNote = (s) => s.replace(/<<\}/g, "<<").replace(/\s*\n\s*/g, " ").trim();
 const plain = (s) => s.replace(/\]\([^)]*\)|[*_`~[\]]/g, "");
 
@@ -50,6 +66,50 @@ function criticPlugin(md) {
     state.pos = next;
     return true;
   });
+  // 修订：{++新增++}、{--删除--}、{~~原文~>改为~~}，可紧跟 {>>理由<<}
+  const REV_OPEN = { "{++": "++}", "{--": "--}", "{~~": "~~}" };
+  md.inline.ruler.before("emphasis", "critic_rev", (state, silent) => {
+    const src = state.src, start = state.pos;
+    const opener = src.slice(start, start + 3);
+    const closer = REV_OPEN[opener];
+    if (!closer) return false;
+    const end = src.indexOf(closer, start + 3);
+    if (end < 0) return false;
+    const mid = opener === "{~~" ? src.indexOf("~>", start + 3) : -1;
+    if (opener === "{~~" && (mid < 0 || mid > end)) return false;
+    let next = end + 3, note = "";
+    if (src.startsWith("{>>", next)) {
+      const ne = src.indexOf("<<}", next + 3);
+      if (ne >= 0) { note = src.slice(next + 3, ne); next = ne + 3; }
+    }
+    if (!silent) {
+      const idx = (state.env.rev = (state.env.rev ?? -1) + 1);
+      const kind = opener === "{++" ? "ins" : opener === "{--" ? "del" : "sub";
+      const part = (tag, from, to) => {
+        state.push("rev_part_open", tag, 1);
+        const max = state.posMax;
+        state.pos = from;
+        state.posMax = to;
+        state.md.inline.tokenize(state);
+        state.posMax = max;
+        state.push("rev_part_close", tag, -1);
+      };
+      const open = state.push("rev_open", "span", 1);
+      open.attrs = [["class", `rev rev-${kind}`], ["data-rev", String(idx)]];
+      if (note) open.attrs.push(["title", note]);
+      if (kind === "ins") part("ins", start + 3, end);
+      else if (kind === "del") part("del", start + 3, end);
+      else { part("del", start + 3, mid); part("ins", mid + 2, end); }
+      const close = state.push("rev_close", "span", -1);
+      close.meta = { idx, note };
+    }
+    state.pos = next;
+    return true;
+  });
+  md.renderer.rules.rev_close = (tokens, i) => {
+    const { idx, note } = tokens[i].meta;
+    return "</span>" + (note ? `<sup class="rev-icon" data-rev="${idx}">ⓘ</sup>` : "");
+  };
   md.renderer.rules.critic_close = (tokens, i) => {
     const { idx, note } = tokens[i].meta;
     return "</mark>" + (note ? `<sup class="anno-icon" data-anno="${idx}">✎</sup>` : "");
@@ -220,9 +280,9 @@ function locateSelection() {
   if (!block || block !== elOf(range.endContainer).closest("[data-line]")) {
     return { error: "一次只能标记同一段里的文字" };
   }
-  if (elOf(range.commonAncestorContainer).closest("pre, .katex, mark.anno")
-      || range.cloneContents().querySelector(".katex, mark.anno, pre")) {
-    return { error: "代码、公式和已经标记过的文字不能再标记" };
+  if (elOf(range.commonAncestorContainer).closest("pre, .katex, mark.anno, .rev")
+      || range.cloneContents().querySelector(".katex, mark.anno, pre, .rev")) {
+    return { error: "代码、公式、修订和已经标记过的文字不能再标记" };
   }
 
   // 同一段里出现多次时，算出选中的是第几次
@@ -261,12 +321,14 @@ function balance(seg, s, e) {
 
 // ---------- 写批注 ----------
 function withHeader(src) {
-  if (HEADER_RE.test(src)) return src;
+  const old = src.match(HEADER_RE);
+  if (old) return old[0].startsWith(HEADER) ? src : src.replace(/<!-- MD Reader 批注说明[\s\S]*?-->/, HEADER);
   const eol = src.includes("\r\n") ? "\r\n" : "\n";
   const at = parseFront(src).length;
   return src.slice(0, at) + HEADER + eol + eol + src.slice(at);
 }
-const withoutUnusedHeader = (src) => (listAnnos(src).length ? src : src.replace(HEADER_RE, ""));
+const withoutUnusedHeader = (src) =>
+  (listAnnos(src).length || listRevs(src).length ? src : src.replace(HEADER_RE, ""));
 
 function addAnno(t, note) {
   const src = state.src;
@@ -285,6 +347,25 @@ function removeAnno(k) {
   const a = listAnnos(state.src)[k];
   const src = state.src;
   saveSource(withoutUnusedHeader(src.slice(0, a.index) + a.text + src.slice(a.index + a.length)));
+}
+
+// ---------- 接受或拒绝修订 ----------
+// 从后往前替换，前面修订的位置不受影响
+function resolveRevs(ks, accept) {
+  const revs = listRevs(state.src);
+  let src = state.src;
+  for (const k of [...ks].sort((a, b) => b - a)) {
+    const r = revs[k];
+    src = src.slice(0, r.index) + (accept ? r.newText : r.oldText) + src.slice(r.index + r.length);
+  }
+  saveSource(withoutUnusedHeader(src));
+}
+
+function resolveAll(accept) {
+  const n = listRevs(state.src).length;
+  if (!n) return;
+  resolveRevs([...Array(n).keys()], accept);
+  toast(accept ? `已接受 ${n} 处修订` : `已拒绝 ${n} 处修订`);
 }
 
 // ---------- 浮动条和批注框 ----------
@@ -333,6 +414,28 @@ function showNotePop(rect, { quote, note = "", onSave, onDelete }) {
   box.focus();
 }
 
+function showRevPop(k, rect) {
+  const r = listRevs(state.src)[k];
+  pop.className = "edit rev-pop";
+  const label = { ins: "新增", del: "删除", sub: "替换" }[r.kind];
+  pop.innerHTML =
+    `<div class="rev-kind">${label}</div><div class="rev-body"></div>` +
+    (r.note ? '<div class="rev-note"></div>' : "") +
+    '<div class="actions"><span class="spacer"></span>' +
+    '<button data-act="reject">拒绝</button><button data-act="accept" class="primary">接受</button></div>';
+  const body = pop.querySelector(".rev-body");
+  if (r.oldText) body.insertAdjacentHTML("beforeend", "<del></del>");
+  if (r.newText) body.insertAdjacentHTML("beforeend", "<ins></ins>");
+  if (r.oldText) body.querySelector("del").textContent = plain(r.oldText);
+  if (r.newText) body.querySelector("ins").textContent = plain(r.newText);
+  if (r.note) pop.querySelector(".rev-note").textContent = r.note;
+  popActions = {
+    accept: () => { hidePop(); resolveRevs([k], true); },
+    reject: () => { hidePop(); resolveRevs([k], false); },
+  };
+  placePop(rect);
+}
+
 function editAnno(k, rect) {
   const a = listAnnos(state.src)[k];
   showNotePop(rect, { quote: plain(a.text), note: a.note,
@@ -366,10 +469,50 @@ function toast(msg) {
 }
 
 // ---------- 批注列表 ----------
+function flash(el) {
+  if (!el) return;
+  el.scrollIntoView({ block: "center" });
+  el.classList.add("flash");
+  setTimeout(() => el.classList.remove("flash"), 1200);
+}
+
+function buildRevs() {
+  const revs = listRevs(state.src);
+  $("revs").hidden = !revs.length;
+  $("revs-count").textContent = `修订 ${revs.length} 处`;
+  const list = $("revs-list");
+  list.innerHTML = "";
+  revs.forEach((r, k) => {
+    const item = document.createElement("div");
+    item.className = "note-item rev-item";
+    item.innerHTML = '<div class="d"></div><div class="row"><span class="spacer"></span>' +
+      '<button data-act="reject">拒绝</button><button data-act="accept">接受</button></div>';
+    const d = item.querySelector(".d");
+    if (r.oldText) d.insertAdjacentHTML("beforeend", "<del></del>");
+    if (r.newText) d.insertAdjacentHTML("beforeend", "<ins></ins>");
+    if (r.oldText) d.querySelector("del").textContent = plain(r.oldText);
+    if (r.newText) d.querySelector("ins").textContent = plain(r.newText);
+    if (r.note) {
+      const n = document.createElement("div");
+      n.className = "c";
+      n.textContent = r.note;
+      d.after(n);
+    }
+    item.onclick = (e) => {
+      const act = e.target.closest("button")?.dataset.act;
+      if (act) { resolveRevs([k], act === "accept"); return; }
+      flash(docEl.querySelector(`.rev[data-rev="${k}"]`));
+    };
+    list.appendChild(item);
+  });
+}
+
 function buildNotes() {
   const annos = listAnnos(state.src);
-  $("btn-notes").textContent = annos.length ? `批注 ${annos.length}` : "批注";
-  $("notes-count").textContent = `共 ${annos.length} 处`;
+  const nRev = listRevs(state.src).length;
+  $("btn-notes").textContent = (annos.length ? `批注 ${annos.length}` : "批注") + (nRev ? ` · 修订 ${nRev}` : "");
+  $("notes-count").textContent = `批注 ${annos.length} 处`;
+  buildRevs();
   const list = $("notes-list");
   list.innerHTML = annos.length ? "" :
     '<p class="hint">选中文字后点「高亮」或「批注」。批注会写进这个 md 文件，把文件发给 AI 时，它能看到标记的位置和你的意见。</p>';
@@ -381,13 +524,7 @@ function buildNotes() {
     const c = item.querySelector(".c");
     c.textContent = a.note || "仅高亮";
     if (!a.note) c.classList.add("none");
-    item.onclick = () => {
-      const mark = docEl.querySelector(`mark[data-anno="${k}"]`);
-      if (!mark) return;
-      mark.scrollIntoView({ block: "center" });
-      mark.classList.add("flash");
-      setTimeout(() => mark.classList.remove("flash"), 1200);
-    };
+    item.onclick = () => flash(docEl.querySelector(`mark[data-anno="${k}"]`));
     list.appendChild(item);
   });
 }
@@ -447,6 +584,13 @@ $("layout").addEventListener("click", (e) => {
 
 // ---------- 其他交互 ----------
 docEl.addEventListener("click", (e) => {
+  const rev = e.target.closest(".rev, .rev-icon");
+  if (rev && getSelection().isCollapsed) {
+    const el = docEl.querySelector(`.rev[data-rev="${rev.dataset.rev}"]`);
+    showRevPop(Number(rev.dataset.rev), el.getBoundingClientRect());
+    e.preventDefault();
+    return;
+  }
   const anno = e.target.closest("mark.anno, .anno-icon");
   if (anno && getSelection().isCollapsed) {
     const mark = docEl.querySelector(`mark[data-anno="${anno.dataset.anno}"]`);
@@ -500,6 +644,8 @@ $("btn-outline").onclick = toggleOutline;
 $("btn-notes").onclick = toggleNotes;
 $("btn-open").onclick = () => T && chooseFile();
 $("btn-copy-notes").onclick = copyNotes;
+$("btn-accept-all").onclick = () => resolveAll(true);
+$("btn-reject-all").onclick = () => resolveAll(false);
 $("btn-layout").onclick = (e) => { e.stopPropagation(); $("layout").hidden = !$("layout").hidden; };
 
 document.addEventListener("mousedown", (e) => {
